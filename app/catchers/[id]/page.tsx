@@ -58,7 +58,7 @@ export default async function CatcherProfilePage({ params }: ProfilePageProps) {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-bark-950">
+    <div className="flex-1 bg-gray-50 dark:bg-bark-950">
       <div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">
         {/* Back link */}
         <Link

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -57,12 +57,55 @@ export default function RegisterPage() {
   const router = useRouter();
   const supabase = createClient();
 
+  const [bootstrapping, setBootstrapping] = useState(true);
+  /** Logged in without a catcher row — skip account step, insert profile only */
+  const [existingUser, setExistingUser] = useState(false);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<RegistrationFormData>(INITIAL_DATA);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const sb = createClient();
+
+    (async () => {
+      const {
+        data: { user },
+      } = await sb.auth.getUser();
+
+      if (cancelled) return;
+
+      if (user) {
+        const { data: existing } = await sb
+          .from("catchers")
+          .select("id")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (cancelled) return;
+
+        if (existing) {
+          router.replace("/dashboard");
+          return;
+        }
+
+        setExistingUser(true);
+        setStep(2);
+        if (user.email) {
+          setForm((prev) => ({ ...prev, email: user.email ?? "" }));
+        }
+      }
+
+      setBootstrapping(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   function update(field: keyof RegistrationFormData, value: string | number) {
     setForm((prev) => {
@@ -115,11 +158,49 @@ export default function RegisterPage() {
     setStep((s) => s + 1);
   }
 
+  async function insertCatcherProfile(userId: string) {
+    const { error: insertError } = await supabase.from("catchers").insert({
+      user_id: userId,
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      province: form.province,
+      district: form.district,
+      city: form.city.trim(),
+      experience_years: Number(form.experience_years),
+      charge_type: form.charge_type,
+      charge_amount:
+        form.charge_type === "paid" ? parseFloat(form.charge_amount) : null,
+      bio: form.bio.trim() || null,
+      is_available: true,
+    });
+
+    if (insertError) {
+      const msg = insertError.message ?? String(insertError);
+      if (msg.toLowerCase().includes("relation") || msg.includes("404")) {
+        throw new Error(
+          "Database table not found. Please run the SQL schema in your Supabase project first (see supabase/schema.sql)."
+        );
+      }
+      throw insertError;
+    }
+  }
+
   async function handleSubmit() {
     setLoading(true);
     setError(null);
 
     try {
+      const {
+        data: { user: sessionUser },
+      } = await supabase.auth.getUser();
+
+      // Already signed in (e.g. removed listing earlier) — only insert profile
+      if (sessionUser) {
+        await insertCatcherProfile(sessionUser.id);
+        router.push("/dashboard?registered=true");
+        return;
+      }
+
       // 1. Create auth account
       const { data: authData, error: signUpError } =
         await supabase.auth.signUp({
@@ -140,7 +221,6 @@ export default function RegisterPage() {
         });
 
         if (signInError) {
-          // Email confirmation is likely required — guide the user
           throw new Error(
             "A confirmation email has been sent to " +
               form.email +
@@ -149,32 +229,7 @@ export default function RegisterPage() {
         }
       }
 
-      // 3. Insert catcher profile (session is now active)
-      const { error: insertError } = await supabase.from("catchers").insert({
-        user_id: authData.user.id,
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        province: form.province,
-        district: form.district,
-        city: form.city.trim(),
-        experience_years: Number(form.experience_years),
-        charge_type: form.charge_type,
-        charge_amount:
-          form.charge_type === "paid" ? parseFloat(form.charge_amount) : null,
-        bio: form.bio.trim() || null,
-        is_available: true,
-      });
-
-      if (insertError) {
-        // Surface the real Supabase error so the developer can act on it
-        const msg = insertError.message ?? String(insertError);
-        if (msg.toLowerCase().includes("relation") || msg.includes("404")) {
-          throw new Error(
-            "Database table not found. Please run the SQL schema in your Supabase project first (see supabase/schema.sql)."
-          );
-        }
-        throw insertError;
-      }
+      await insertCatcherProfile(authData.user.id);
 
       router.push("/dashboard?registered=true");
     } catch (err: unknown) {
@@ -191,39 +246,68 @@ export default function RegisterPage() {
   }
 
   const districts = getDistrictsByProvince(form.province);
-  const progress = ((step - 1) / (TOTAL_STEPS - 1)) * 100;
+
+  const stepMeta = existingUser
+    ? STEP_LABELS.slice(1).map((label, i) => ({
+        label,
+        icon: STEP_ICONS[i + 1],
+        stepNum: i + 2,
+      }))
+    : STEP_LABELS.map((label, i) => ({
+        label,
+        icon: STEP_ICONS[i],
+        stepNum: i + 1,
+      }));
+
+  const displayStepTotal = existingUser ? 4 : TOTAL_STEPS;
+  const displayStepIndex = existingUser ? step - 1 : step;
+  const progress =
+    displayStepTotal > 1
+      ? ((displayStepIndex - 1) / (displayStepTotal - 1)) * 100
+      : 100;
+
+  if (bootstrapping) {
+    return (
+      <div className="flex-1 bg-gray-50 dark:bg-bark-950 flex flex-col items-center justify-center gap-3">
+        <Loader2 className="animate-spin text-forest-500" size={32} />
+        <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-bark-950 flex flex-col items-center justify-start py-8 px-4">
-      <div className="w-full max-w-lg">
+    <div className="flex-1 bg-gray-50 dark:bg-bark-950 flex flex-col items-center justify-start py-8 px-4 overflow-x-hidden">
+      <div className="w-full max-w-lg min-w-0">
         {/* Header */}
         <div className="text-center mb-8">
           <Link href="/" className="text-3xl select-none">
             🐍
           </Link>
           <h1 className="mt-3 text-2xl font-bold text-gray-900 dark:text-gray-100">
-            Register as a Snake Catcher
+            {existingUser
+              ? "Add your catcher listing"
+              : "Register as a Snake Catcher"}
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Join the directory and help people in your area
+            {existingUser
+              ? "You’re signed in — fill in your details to appear in the directory again."
+              : "Join the directory and help people in your area"}
           </p>
         </div>
 
         {/* Progress bar */}
         <div className="mb-6">
-          <div className="flex items-center justify-between mb-3">
-            {STEP_LABELS.map((label, i) => {
-              const Icon = STEP_ICONS[i];
-              const stepNum = i + 1;
+          <div className="flex items-center justify-between gap-1 mb-3">
+            {stepMeta.map(({ label, icon: Icon, stepNum }) => {
               const isActive = stepNum === step;
               const isDone = stepNum < step;
               return (
                 <div
                   key={label}
-                  className="flex flex-col items-center gap-1 flex-1"
+                  className="flex flex-col items-center gap-1 flex-1 min-w-0"
                 >
                   <div
-                    className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold transition-all
+                    className={`h-7 w-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold transition-all
                       ${isDone
                         ? "bg-forest-600 dark:bg-forest-700 text-white"
                         : isActive
@@ -231,10 +315,10 @@ export default function RegisterPage() {
                         : "bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-500"
                       }`}
                   >
-                    {isDone ? <CheckCircle2 size={14} /> : <Icon size={14} />}
+                    {isDone ? <CheckCircle2 size={13} /> : <Icon size={13} />}
                   </div>
                   <span
-                    className={`hidden sm:block text-xs font-medium transition-colors
+                    className={`hidden sm:block text-xs font-medium truncate transition-colors
                       ${isActive || isDone
                         ? "text-forest-700 dark:text-forest-400"
                         : "text-gray-400 dark:text-gray-600"
@@ -253,12 +337,12 @@ export default function RegisterPage() {
             />
           </div>
           <p className="text-right text-xs text-gray-400 dark:text-gray-500 mt-1">
-            Step {step} of {TOTAL_STEPS}
+            Step {displayStepIndex} of {displayStepTotal}
           </p>
         </div>
 
         {/* Card */}
-        <div className="bg-white dark:bg-bark-900 rounded-2xl border border-gray-200 dark:border-forest-950 shadow-sm p-6 sm:p-8">
+        <div className="bg-white dark:bg-bark-900 rounded-2xl border border-gray-200 dark:border-forest-950 shadow-sm p-4 sm:p-6 min-w-0 overflow-hidden">
           {/* Error */}
           {error && (
             <div className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-sm text-red-700 dark:text-red-400">
@@ -553,17 +637,17 @@ export default function RegisterPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-3 text-sm min-w-0">
                   <ReviewField label="Province" value={form.province} />
                   <ReviewField label="District" value={form.district} />
                   <ReviewField label="City" value={form.city} />
                   <ReviewField label="Phone" value={form.phone} />
                   <ReviewField
                     label="Experience"
-                    value={`${form.experience_years} year${form.experience_years !== 1 ? "s" : ""}`}
+                    value={`${form.experience_years} yr${form.experience_years !== 1 ? "s" : ""}`}
                   />
                   <ReviewField
-                    label="Service Charge"
+                    label="Charge"
                     value={formatCharge(
                       form.charge_type,
                       form.charge_type === "paid" ? parseFloat(form.charge_amount) : null
@@ -590,9 +674,37 @@ export default function RegisterPage() {
 
         {/* Navigation */}
         <div className="mt-4 flex gap-3">
-          {step > 1 && (
+          {step > 2 && (
             <button
-              onClick={() => { setError(null); setStep(s => s - 1); }}
+              type="button"
+              onClick={() => { setError(null); setStep((s) => s - 1); }}
+              disabled={loading}
+              className="flex items-center gap-1.5 px-5 py-3 rounded-xl text-sm font-medium
+                border border-gray-200 dark:border-gray-700
+                text-gray-700 dark:text-gray-300
+                hover:bg-gray-50 dark:hover:bg-gray-800
+                disabled:opacity-50 transition-colors"
+            >
+              <ChevronLeft size={16} />
+              Back
+            </button>
+          )}
+          {step === 2 && existingUser && (
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-1.5 px-5 py-3 rounded-xl text-sm font-medium
+                border border-gray-200 dark:border-gray-700
+                text-gray-700 dark:text-gray-300
+                hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            >
+              <ChevronLeft size={16} />
+              Dashboard
+            </Link>
+          )}
+          {step === 2 && !existingUser && (
+            <button
+              type="button"
+              onClick={() => { setError(null); setStep(1); }}
               disabled={loading}
               className="flex items-center gap-1.5 px-5 py-3 rounded-xl text-sm font-medium
                 border border-gray-200 dark:border-gray-700
@@ -631,7 +743,7 @@ export default function RegisterPage() {
               ) : (
                 <>
                   <CheckCircle2 size={16} />
-                  Create Profile & Register
+                  {existingUser ? "Create listing" : "Create Profile & Register"}
                 </>
               )}
             </button>
@@ -654,10 +766,10 @@ function ReviewField({
   highlight?: boolean;
 }) {
   return (
-    <div>
+    <div className="min-w-0">
       <p className="text-xs text-gray-400 dark:text-gray-500">{label}</p>
       <p
-        className={`text-sm font-medium ${
+        className={`text-sm font-medium truncate ${
           highlight
             ? "text-forest-600 dark:text-forest-400"
             : "text-gray-800 dark:text-gray-200"

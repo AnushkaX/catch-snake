@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,6 +17,7 @@ import {
   ToggleRight,
   UserPlus,
   ChevronDown,
+  X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatCharge, getInitials, SRI_LANKA_PROVINCES, getDistrictsByProvince } from "@/lib/constants";
@@ -44,8 +45,18 @@ export default function DashboardClient({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showRegisteredBanner, setShowRegisteredBanner] = useState(!!justRegistered);
+  // Capture the initial value in a ref so the effect deps array is always []
+  const hadBannerOnMount = useRef(!!justRegistered);
 
   const [editForm, setEditForm] = useState<Partial<RegistrationFormData>>({});
+
+  // Auto-dismiss the registration banner after 5 s (runs once on mount only).
+  useEffect(() => {
+    if (!hadBannerOnMount.current) return;
+    const t = setTimeout(() => setShowRegisteredBanner(false), 5000);
+    return () => clearTimeout(t);
+  }, []);
 
   function startEdit() {
     if (!catcher) return;
@@ -150,6 +161,7 @@ export default function DashboardClient({
     setCatcher(null);
     setShowDeleteConfirm(false);
     setDeleting(false);
+    setShowRegisteredBanner(false);
     setSuccess("Your listing has been removed from the directory.");
   }
 
@@ -159,7 +171,7 @@ export default function DashboardClient({
     : "";
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-bark-950">
+    <div className="flex-1 bg-gray-50 dark:bg-bark-950">
       <div className="max-w-2xl mx-auto px-4 py-8 sm:py-12">
         {/* Header */}
         <div className="mb-6">
@@ -171,13 +183,20 @@ export default function DashboardClient({
           </p>
         </div>
 
-        {/* Welcome toast */}
-        {justRegistered && (
+        {/* Welcome toast — auto-dismisses after 5 s */}
+        {showRegisteredBanner && (
           <div className="mb-5 flex items-center gap-2.5 p-4 rounded-xl bg-forest-50 dark:bg-forest-950/40 border border-forest-200 dark:border-forest-900/50 text-sm text-forest-800 dark:text-forest-300">
             <CheckCircle2 size={16} className="text-forest-600 dark:text-forest-400 shrink-0" />
-            <span>
+            <span className="flex-1">
               <strong>Registration successful!</strong> Your listing is now live in the directory.
             </span>
+            <button
+              onClick={() => setShowRegisteredBanner(false)}
+              className="shrink-0 text-forest-500 hover:text-forest-700 dark:hover:text-forest-300 transition-colors"
+              aria-label="Dismiss"
+            >
+              <X size={15} />
+            </button>
           </div>
         )}
 
@@ -196,7 +215,7 @@ export default function DashboardClient({
         )}
 
         {/* No profile yet */}
-        {!catcher && !justRegistered && (
+        {!catcher && !editing && (
           <div className="bg-white dark:bg-bark-900 rounded-2xl border border-gray-200 dark:border-forest-950 shadow-sm p-8 text-center">
             <div className="h-16 w-16 rounded-2xl bg-forest-100 dark:bg-forest-950/60 flex items-center justify-center mx-auto mb-4">
               <UserPlus size={28} className="text-forest-600 dark:text-forest-400" />
@@ -224,8 +243,8 @@ export default function DashboardClient({
         {catcher && !editing && (
           <div className="bg-white dark:bg-bark-900 rounded-2xl border border-gray-200 dark:border-forest-950 shadow-sm overflow-hidden">
             {/* Profile header */}
-            <div className="bg-forest-700 dark:bg-forest-900 px-6 py-6 flex items-center gap-4">
-              <div className="h-14 w-14 rounded-xl bg-white/10 flex items-center justify-center text-white font-bold text-lg select-none">
+            <div className="bg-forest-700 dark:bg-forest-900 px-5 py-5 flex items-center gap-4">
+              <div className="h-14 w-14 shrink-0 rounded-xl bg-white/10 flex items-center justify-center text-white font-bold text-lg select-none">
                 {getInitials(catcher.name)}
               </div>
               <div className="flex-1 min-w-0">
@@ -234,16 +253,26 @@ export default function DashboardClient({
                 </h2>
                 <div className="flex items-center gap-1 text-forest-200 text-sm">
                   <MapPin size={13} />
-                  {catcher.city}, {catcher.district}
+                  <span className="truncate">{catcher.city}, {catcher.district}</span>
                 </div>
               </div>
-              <Link
-                href={`/catchers/${catcher.id}`}
-                target="_blank"
-                className="flex items-center gap-1 text-xs text-forest-200 hover:text-white transition-colors"
-              >
-                View public <ExternalLink size={12} />
-              </Link>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={startEdit}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold
+                    bg-white/15 hover:bg-white/25 text-white transition-colors"
+                >
+                  <Edit3 size={13} />
+                  Edit
+                </button>
+                <Link
+                  href={`/catchers/${catcher.id}`}
+                  target="_blank"
+                  className="flex items-center gap-1 text-xs text-forest-200 hover:text-white transition-colors"
+                >
+                  <ExternalLink size={14} />
+                </Link>
+              </div>
             </div>
 
             {/* Availability toggle */}

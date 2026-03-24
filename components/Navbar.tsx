@@ -15,15 +15,26 @@ export function Navbar() {
   const router = useRouter();
 
   useEffect(() => {
-    // Create client only in the browser to avoid SSR prerender failures
     const supabase = createClient();
 
-    supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    supabase.auth.getUser().then(({ data, error }) => {
+      // Stale / invalid refresh token — clear the broken session silently
+      if (error?.message?.toLowerCase().includes("refresh token")) {
+        supabase.auth.signOut();
+        setUser(null);
+        return;
+      }
+      setUser(data.user);
+    });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") {
+        setUser(session?.user ?? null);
+      } else if (event === "SIGNED_OUT") {
+        setUser(null);
+      }
     });
 
     return () => subscription.unsubscribe();

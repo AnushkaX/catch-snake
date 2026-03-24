@@ -25,19 +25,30 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
+
+  // Stale / invalid refresh token — clear the session and send to login
+  if (authError?.message?.toLowerCase().includes("refresh token")) {
+    const response = NextResponse.redirect(new URL("/login", request.url));
+    // Wipe all sb-* auth cookies so the browser doesn't keep re-sending them
+    request.cookies.getAll().forEach(({ name }) => {
+      if (name.startsWith("sb-")) {
+        response.cookies.set(name, "", { maxAge: 0, path: "/" });
+      }
+    });
+    return response;
+  }
 
   // Protect dashboard routes
   if (pathname.startsWith("/dashboard") && !user) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Redirect logged-in users away from login/register
-  if ((pathname === "/login" || pathname === "/register") && user) {
+  // Redirect logged-in users away from login only.
+  // /register must stay reachable so users can add a new listing after deleting one.
+  if (pathname === "/login" && user) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
