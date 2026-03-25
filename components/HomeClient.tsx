@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { Search, SlidersHorizontal, X, AlertTriangle, ChevronDown } from "lucide-react";
 import type { Catcher } from "@/lib/types";
-import { ALL_DISTRICTS } from "@/lib/constants";
+import { ALL_DISTRICTS, parseCities } from "@/lib/constants";
 import { CatcherCard } from "./CatcherCard";
 
 type SortOption = "default" | "charge_asc" | "charge_free_first" | "exp_desc";
@@ -25,7 +25,7 @@ export default function HomeClient({ initialCatchers }: HomeClientProps) {
       const q = search.toLowerCase().trim();
       list = list.filter(
         (c) =>
-          c.city.toLowerCase().includes(q) ||
+          parseCities(c.city).some((city) => city.toLowerCase().includes(q)) ||
           c.district.toLowerCase().includes(q) ||
           c.name.toLowerCase().includes(q) ||
           c.province.toLowerCase().includes(q)

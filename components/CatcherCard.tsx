@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MapPin, Star, Phone } from "lucide-react";
 import type { Catcher } from "@/lib/types";
-import { formatCharge, getInitials } from "@/lib/constants";
+import { formatCharge, getInitials, parseCities } from "@/lib/constants";
 
 interface CatcherCardProps {
   catcher: Catcher;
@@ -11,6 +11,7 @@ export function CatcherCard({ catcher }: CatcherCardProps) {
   const initials = getInitials(catcher.name);
   const chargeLabel = formatCharge(catcher.charge_type, catcher.charge_amount);
   const isFree = catcher.charge_type === "free";
+  const cities = parseCities(catcher.city);
 
   return (
     <article className="group relative flex flex-col rounded-2xl border border-forest-200/60 dark:border-forest-900/50
@@ -46,10 +47,10 @@ export function CatcherCard({ catcher }: CatcherCardProps) {
             </div>
 
             {/* Location */}
-            <div className="flex items-center gap-1 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              <MapPin size={11} className="shrink-0" />
-              <span className="truncate">
-                {catcher.city}, {catcher.district}
+            <div className="flex items-start gap-1 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+              <MapPin size={11} className="shrink-0 mt-0.5" />
+              <span className="line-clamp-2">
+                {cities.join(" · ")}, {catcher.district}
               </span>
             </div>
           </div>

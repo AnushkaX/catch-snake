@@ -23,7 +23,10 @@ import {
   getDistrictsByProvince,
   getInitials,
   formatCharge,
+  parseCities,
+  joinCities,
 } from "@/lib/constants";
+import { CitiesInput } from "@/components/CitiesInput";
 import type { RegistrationFormData } from "@/lib/types";
 
 const TOTAL_STEPS = 5;
@@ -134,7 +137,7 @@ export default function RegisterPage() {
     if (step === 3) {
       if (!form.province) return "Please select a province.";
       if (!form.district) return "Please select a district.";
-      if (!form.city.trim()) return "City / town is required.";
+      if (parseCities(form.city).length === 0) return "Add at least one city or town.";
     }
     if (step === 4) {
       if (form.experience_years < 0 || form.experience_years > 50)
@@ -512,17 +515,15 @@ export default function RegisterPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                  City / Town
+                  Cities / Towns Covered
                 </label>
-                <input
-                  type="text"
-                  value={form.city}
-                  onChange={(e) => update("city", e.target.value)}
-                  placeholder="e.g. Nugegoda"
-                  className={inputClass}
+                <CitiesInput
+                  cities={parseCities(form.city)}
+                  onChange={(cities) => update("city", joinCities(cities))}
+                  placeholder="Type a city and press Enter"
                 />
                 <p className="mt-1.5 text-xs text-gray-400 dark:text-gray-500">
-                  People search by city name. Enter your primary service area.
+                  Add all towns you serve. Press <kbd className="px-1 py-0.5 rounded bg-gray-200 dark:bg-gray-700 font-mono text-xs">Enter</kbd> or <kbd className="px-1 py-0.5 rounded bg-gray-200 dark:bg-gray-700 font-mono text-xs">,</kbd> after each one.
                 </p>
               </div>
             </div>
@@ -632,7 +633,7 @@ export default function RegisterPage() {
                       {form.name}
                     </p>
                     <p className="text-sm text-gray-500 dark:text-gray-400">
-                      {form.city}, {form.district}
+                      {parseCities(form.city)[0]}, {form.district}
                     </p>
                   </div>
                 </div>
@@ -640,7 +641,7 @@ export default function RegisterPage() {
                 <div className="grid grid-cols-2 gap-x-2 gap-y-3 text-sm min-w-0">
                   <ReviewField label="Province" value={form.province} />
                   <ReviewField label="District" value={form.district} />
-                  <ReviewField label="City" value={form.city} />
+                  <ReviewField label="Areas" value={parseCities(form.city).join(", ")} />
                   <ReviewField label="Phone" value={form.phone} />
                   <ReviewField
                     label="Experience"

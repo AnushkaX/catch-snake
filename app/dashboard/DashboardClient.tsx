@@ -20,7 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatCharge, getInitials, SRI_LANKA_PROVINCES, getDistrictsByProvince } from "@/lib/constants";
+import { formatCharge, getInitials, SRI_LANKA_PROVINCES, getDistrictsByProvince, parseCities, joinCities } from "@/lib/constants";
+import { CitiesInput } from "@/components/CitiesInput";
 import type { Catcher, RegistrationFormData } from "@/lib/types";
 
 interface DashboardClientProps {
@@ -251,9 +252,9 @@ export default function DashboardClient({
                 <h2 className="font-bold text-lg text-white truncate">
                   {catcher.name}
                 </h2>
-                <div className="flex items-center gap-1 text-forest-200 text-sm">
-                  <MapPin size={13} />
-                  <span className="truncate">{catcher.city}, {catcher.district}</span>
+                <div className="flex items-start gap-1 text-forest-200 text-sm">
+                  <MapPin size={13} className="mt-0.5 shrink-0" />
+                  <span className="line-clamp-2">{parseCities(catcher.city).join(", ")} · {catcher.district}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -385,8 +386,14 @@ export default function DashboardClient({
                   <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400 dark:text-gray-500" />
                 </div>
               </Field>
-              <Field label="City / Town">
-                <input type="text" value={editForm.city ?? ""} onChange={(e) => updateEdit("city", e.target.value)} className={inputClass} />
+              <Field label="Cities / Towns Covered">
+                <CitiesInput
+                  cities={parseCities(editForm.city ?? "")}
+                  onChange={(cities) => updateEdit("city", joinCities(cities))}
+                />
+                <p className="mt-1.5 text-xs text-gray-400 dark:text-gray-500">
+                  Press <kbd className="px-1 py-0.5 rounded bg-gray-200 dark:bg-gray-700 font-mono text-xs">Enter</kbd> or <kbd className="px-1 py-0.5 rounded bg-gray-200 dark:bg-gray-700 font-mono text-xs">,</kbd> after each city.
+                </p>
               </Field>
               <Field label="Years of Experience">
                 <input type="number" value={editForm.experience_years ?? 0} onChange={(e) => updateEdit("experience_years", parseInt(e.target.value) || 0)} min={0} max={50} className={inputClass} />

@@ -64,3 +64,16 @@ export function getInitials(name: string): string {
     .join("")
     .toUpperCase();
 }
+
+/** Split the comma-separated city string into an array of trimmed city names */
+export function parseCities(city: string): string[] {
+  return city
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+}
+
+/** Join an array of city names into the comma-separated string stored in DB */
+export function joinCities(cities: string[]): string {
+  return cities.join(", ");
+}

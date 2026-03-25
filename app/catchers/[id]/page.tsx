@@ -12,7 +12,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatCharge, getInitials } from "@/lib/constants";
+import { formatCharge, getInitials, parseCities } from "@/lib/constants";
 import type { Catcher } from "@/lib/types";
 
 interface ProfilePageProps {
@@ -51,6 +51,7 @@ export default async function CatcherProfilePage({ params }: ProfilePageProps) {
   const initials = getInitials(catcher.name);
   const chargeLabel = formatCharge(catcher.charge_type, catcher.charge_amount);
   const isFree = catcher.charge_type === "free";
+  const cities = parseCities(catcher.city);
   const whatsappUrl = `https://wa.me/${catcher.phone.replace(/[^0-9]/g, "")}`;
   const joinedDate = new Date(catcher.created_at).toLocaleDateString("en-LK", {
     year: "numeric",
@@ -89,10 +90,10 @@ export default async function CatcherProfilePage({ params }: ProfilePageProps) {
               <h1 className="text-2xl font-bold text-white truncate">
                 {catcher.name}
               </h1>
-              <div className="flex items-center gap-1.5 mt-1 text-forest-200">
-                <MapPin size={14} />
+              <div className="flex items-start gap-1.5 mt-1 text-forest-200">
+                <MapPin size={14} className="mt-0.5 shrink-0" />
                 <span className="text-sm">
-                  {catcher.city}, {catcher.district}, {catcher.province}
+                  {cities.join(", ")} · {catcher.district}, {catcher.province}
                 </span>
               </div>
               <div className="flex items-center gap-3 mt-2">
@@ -164,8 +165,8 @@ export default async function CatcherProfilePage({ params }: ProfilePageProps) {
             />
             <DetailCard
               icon={<MapPin size={16} className="text-forest-500 dark:text-forest-400" />}
-              label="District"
-              value={catcher.district}
+              label="Service Area"
+              value={`${cities.join(", ")} (${catcher.district})`}
             />
             <DetailCard
               icon={<Clock size={16} className="text-gray-400" />}
