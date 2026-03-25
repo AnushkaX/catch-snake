@@ -18,6 +18,9 @@ import {
   UserPlus,
   ChevronDown,
   X,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatCharge, getInitials, SRI_LANKA_PROVINCES, getDistrictsByProvince, parseCities, joinCities } from "@/lib/constants";
@@ -52,12 +55,40 @@ export default function DashboardClient({
 
   const [editForm, setEditForm] = useState<Partial<RegistrationFormData>>({});
 
+  // Change password state
+  const [showChangePw, setShowChangePw] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [showCpw, setShowCpw] = useState(false);
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState(false);
+
   // Auto-dismiss the registration banner after 5 s (runs once on mount only).
   useEffect(() => {
     if (!hadBannerOnMount.current) return;
     const t = setTimeout(() => setShowRegisteredBanner(false), 5000);
     return () => clearTimeout(t);
   }, []);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError(null);
+    if (newPassword.length < 8) { setPwError("Password must be at least 8 characters."); return; }
+    if (newPassword !== confirmPassword) { setPwError("Passwords do not match."); return; }
+
+    setPwLoading(true);
+    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+    setPwLoading(false);
+
+    if (updateError) { setPwError(updateError.message); return; }
+
+    setPwSuccess(true);
+    setNewPassword("");
+    setConfirmPassword("");
+    setTimeout(() => { setPwSuccess(false); setShowChangePw(false); }, 3000);
+  }
 
   function startEdit() {
     if (!catcher) return;
@@ -445,6 +476,90 @@ export default function DashboardClient({
             </div>
           </div>
         )}
+
+        {/* Change password card */}
+        <div className="mt-4 rounded-2xl border border-gray-200 dark:border-forest-950 bg-white dark:bg-bark-900 overflow-hidden">
+          <button
+            onClick={() => { setShowChangePw(!showChangePw); setPwError(null); setPwSuccess(false); }}
+            className="w-full flex items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <KeyRound size={16} className="text-gray-400 dark:text-gray-500" />
+              Change Password
+            </span>
+            <ChevronDown
+              size={15}
+              className={`text-gray-400 transition-transform duration-200 ${showChangePw ? "rotate-180" : ""}`}
+            />
+          </button>
+
+          {showChangePw && (
+            <form onSubmit={handleChangePassword} className="px-5 pb-5 space-y-4 border-t border-gray-100 dark:border-gray-800 pt-4">
+              {pwError && (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-sm text-red-700 dark:text-red-400">
+                  <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                  {pwError}
+                </div>
+              )}
+              {pwSuccess && (
+                <div className="flex items-center gap-2 p-3 rounded-xl bg-forest-50 dark:bg-forest-950/40 border border-forest-200 dark:border-forest-900/50 text-sm text-forest-700 dark:text-forest-400">
+                  <CheckCircle2 size={15} />
+                  Password updated successfully!
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">New Password</label>
+                <div className="relative">
+                  <input
+                    type={showPw ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    autoComplete="new-password"
+                    className={`${inputClass} pr-10`}
+                  />
+                  <button type="button" onClick={() => setShowPw(!showPw)} tabIndex={-1}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                    {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Confirm New Password</label>
+                <div className="relative">
+                  <input
+                    type={showCpw ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat your new password"
+                    autoComplete="new-password"
+                    className={`${inputClass} pr-10`}
+                  />
+                  <button type="button" onClick={() => setShowCpw(!showCpw)} tabIndex={-1}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                    {showCpw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={pwLoading}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold
+                  bg-forest-600 hover:bg-forest-700 dark:bg-forest-700 dark:hover:bg-forest-600
+                  text-white disabled:opacity-70 transition-colors"
+              >
+                {pwLoading ? (
+                  <><Loader2 size={15} className="animate-spin" />Updating…</>
+                ) : (
+                  <><KeyRound size={15} />Update Password</>
+                )}
+              </button>
+            </form>
+          )}
+        </div>
 
         {/* Delete confirm modal */}
         {showDeleteConfirm && (

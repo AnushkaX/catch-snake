@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Eye,
@@ -11,10 +11,18 @@ import {
   LogIn,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { Metadata } from "next";
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabase = createClient();
 
   const [email, setEmail] = useState("");
@@ -22,6 +30,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get("error") === "invalid_link") {
+      setError("The password reset link is invalid or has expired. Please request a new one.");
+    }
+  }, [searchParams]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -107,6 +121,12 @@ export default function LoginPage() {
               >
                 Password
               </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs text-forest-600 dark:text-forest-400 hover:underline"
+              >
+                Forgot password?
+              </Link>
             </div>
             <div className="relative">
               <input
