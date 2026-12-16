@@ -128,7 +128,7 @@ Key table: `public.catchers`
 | `user_id` | `uuid` | FK → `auth.users` (one profile per user) |
 | `name` | `text` | Catcher's full name |
 | `phone` | `text` | Publicly displayed for direct calls |
-| `city` | `text` | Primary service city |
+| `city` | `text` | Comma-separated service cities/towns (max 1000 characters) |
 | `district` | `text` | Sri Lanka district |
 | `province` | `text` | Sri Lanka province |
 | `experience_years` | `integer` | 0–50 |

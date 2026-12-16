@@ -30,7 +30,7 @@ create table public.catchers (
   phone            text        not null check (char_length(phone) >= 7 and char_length(phone) <= 20),
 
   -- Location
-  city             text        not null check (char_length(city) >= 1 and char_length(city) <= 100),
+  city             text        not null check (char_length(city) >= 1 and char_length(city) <= 1000),
   district         text        not null,
   province         text        not null,
 
